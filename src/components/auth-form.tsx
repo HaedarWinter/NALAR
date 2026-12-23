@@ -3,6 +3,8 @@
 import { useState } from "react"
 import { useRouter } from "next/navigation"
 import { authClient } from "@/lib/auth-client"
+import { Button } from "./Button"
+import { Input } from "./Input"
 
 type AuthFormProps = { mode: "sign-in" | "sign-up" }
 
@@ -29,14 +31,55 @@ export function AuthForm({ mode }: AuthFormProps) {
     router.refresh()
   }
 
+  async function signInWithGoogle() {
+    await authClient.signIn.social({ provider: "google", callbackURL: "/mulai" })
+  }
+
   return (
-    <form action={submit} className="flex flex-col gap-4">
-      {mode === "sign-up" && <label className="flex flex-col gap-2 text-base">Nama lengkap<input required name="name" type="text" className="h-12 rounded-base border border-line bg-paper px-3 text-base" /></label>}
-      <label className="flex flex-col gap-2 text-base">Email<input required name="email" type="email" className="h-12 rounded-base border border-line bg-paper px-3 text-base" /></label>
-      <label className="flex flex-col gap-2 text-base">Password, minimal 10 karakter<input required name="password" type="password" minLength={10} className="h-12 rounded-base border border-line bg-paper px-3 text-base" /></label>
-      {mode === "sign-up" && <label className="flex flex-col gap-2 text-base">Kode undangan<input required name="inviteCode" type="text" className="h-12 rounded-base border border-line bg-paper px-3 text-base" /></label>}
-      {error && <p className="text-danger" role="alert">{error}</p>}
-      <button disabled={pending} className="mt-2 h-12 rounded-base bg-ink px-4 font-bold text-paper disabled:cursor-not-allowed disabled:opacity-60">{pending ? "Memproses" : mode === "sign-up" ? "Daftar" : "Masuk"}</button>
-    </form>
+    <div className="flex flex-col gap-6">
+      {mode === "sign-in" && (
+        <>
+          <Button variant="secondary" onClick={signInWithGoogle} type="button" className="w-full">
+            Masuk dengan Google
+          </Button>
+          <div className="flex items-center gap-4">
+            <div className="h-[3px] flex-1 bg-line" />
+            <span className="text-sm font-medium text-muted">atau</span>
+            <div className="h-[3px] flex-1 bg-line" />
+          </div>
+        </>
+      )}
+      <form action={submit} className="flex flex-col gap-6">
+        {mode === "sign-up" && (
+          <label className="flex flex-col gap-4">
+            <span className="text-sm font-medium text-ink">Nama lengkap</span>
+            <Input required name="name" type="text" />
+          </label>
+        )}
+        <label className="flex flex-col gap-4">
+          <span className="text-sm font-medium text-ink">Email</span>
+          <Input required name="email" type="email" />
+        </label>
+        <label className="flex flex-col gap-4">
+          <span className="text-sm font-medium text-ink">Password</span>
+          <Input required name="password" type="password" minLength={10} />
+          <span className="text-sm text-muted">Minimal 10 karakter</span>
+        </label>
+        {mode === "sign-up" && (
+          <label className="flex flex-col gap-4">
+            <span className="text-sm font-medium text-ink">Kode undangan</span>
+            <Input required name="inviteCode" type="text" />
+          </label>
+        )}
+        {error && (
+          <p className="text-danger" role="alert">
+            {error}
+          </p>
+        )}
+        <Button disabled={pending} className="w-full">
+          {pending ? "Memproses" : mode === "sign-up" ? "Daftar" : "Masuk"}
+        </Button>
+      </form>
+    </div>
   )
 }
