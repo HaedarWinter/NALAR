@@ -1,5 +1,4 @@
-import { boolean, integer, numeric, pgTable, text, timestamp, uniqueIndex } from "drizzle-orm/pg-core"
-import { sql } from "drizzle-orm"
+import { boolean, integer, numeric, pgTable, text, timestamp } from "drizzle-orm/pg-core"
 
 export const user = pgTable("user", {
   id: text("id").primaryKey(),
@@ -49,6 +48,7 @@ export const profile = pgTable("profile", {
   activity: numeric("activity", { precision: 4, scale: 3 }).notNull(),
   surplusKcal: integer("surplus_kcal").notNull(),
   timezone: text("timezone").notNull(),
+  geminiApiKey: text("gemini_api_key"),
   updatedAt: timestamp("updated_at").notNull().defaultNow(),
 })
 

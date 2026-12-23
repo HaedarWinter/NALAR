@@ -1,7 +1,7 @@
 import fs from "node:fs"
 import path from "node:path"
 
-export default function () {
+export default function loadEnv() {
   const envPath = path.join(process.cwd(), ".env.local")
   if (fs.existsSync(envPath)) {
     const env = fs.readFileSync(envPath, "utf-8")

@@ -1,11 +1,32 @@
 "use client"
 
-import { useState } from "react"
+import { useState, useRef } from "react"
 
 type Slot = "breakfast" | "lunch" | "dinner" | "snack"
 
 interface MealFormProps {
   onSuccess: () => void
+}
+
+async function resizeAndCompress(file: File, maxDim = 1024, maxBytes = 500 * 1024): Promise<string> {
+  const img = await createImageBitmap(file)
+  const scale = Math.min(1, maxDim / Math.max(img.width, img.height))
+  const w = Math.round(img.width * scale)
+  const h = Math.round(img.height * scale)
+  const canvas = document.createElement("canvas")
+  canvas.width = w
+  canvas.height = h
+  const ctx = canvas.getContext("2d")!
+  ctx.drawImage(img, 0, 0, w, h)
+  let quality = 0.8
+  let base64: string
+  while (quality > 0.1) {
+    base64 = canvas.toDataURL("image/jpeg", quality)
+    const byteLen = Math.ceil((base64.length - 23) * 0.75)
+    if (byteLen <= maxBytes) return base64
+    quality -= 0.1
+  }
+  throw new Error("Tidak dapat mengompres gambar di bawah 500KB")
 }
 
 export function MealForm({ onSuccess }: MealFormProps) {
@@ -14,6 +35,22 @@ export function MealForm({ onSuccess }: MealFormProps) {
   const [slot, setSlot] = useState<Slot>("breakfast")
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [photo, setPhoto] = useState<string | null>(null)
+  const fileRef = useRef<HTMLInputElement>(null)
+
+  async function handlePhotoChange(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0]
+    if (!file) return
+    setError(null)
+    try {
+      const base64 = await resizeAndCompress(file)
+      setPhoto(base64)
+    } catch (err) {
+      const message = err instanceof Error ? err.message : "Gagal memproses foto"
+      setError(message)
+      if (fileRef.current) fileRef.current.value = ""
+    }
+  }
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault()
@@ -25,6 +62,7 @@ export function MealForm({ onSuccess }: MealFormProps) {
     const clientId = crypto.randomUUID()
     const timezone = Intl.DateTimeFormat().resolvedOptions().timeZone
     const eatenAt = new Date().toISOString()
+    const source = photo ? "photo" : "manual"
 
     try {
       const res = await fetch("/api/meals", {
@@ -35,7 +73,7 @@ export function MealForm({ onSuccess }: MealFormProps) {
           eatenAt,
           timezone,
           slot,
-          source: "manual",
+          source,
           items: [
             {
               food: food.trim(),
@@ -45,6 +83,7 @@ export function MealForm({ onSuccess }: MealFormProps) {
               fatG: 0,
             },
           ],
+          photo: photo || undefined,
         }),
       })
 
@@ -56,6 +95,8 @@ export function MealForm({ onSuccess }: MealFormProps) {
 
       setFood("")
       setKcal("")
+      setPhoto(null)
+      if (fileRef.current) fileRef.current.value = ""
       onSuccess()
     } catch {
       setError("Gagal menyimpan")
@@ -87,6 +128,35 @@ export function MealForm({ onSuccess }: MealFormProps) {
           min={0}
           aria-label="Kalori, kkal"
         />
+      </div>
+      <div className="flex gap-2">
+        <input
+          ref={fileRef}
+          type="file"
+          accept="image/jpeg,image/png"
+          onChange={handlePhotoChange}
+          className="hidden"
+          aria-label="Upload foto makanan"
+        />
+        <button
+          type="button"
+          onClick={() => fileRef.current?.click()}
+          className="rounded-base border-2 border-ink bg-paper px-3 py-2 text-sm font-medium text-ink transition-opacity hover:bg-turmeric/10"
+        >
+          {photo ? "✓ Foto dipilih" : "📷 Foto"}
+        </button>
+        {photo && (
+          <button
+            type="button"
+            onClick={() => {
+              setPhoto(null)
+              if (fileRef.current) fileRef.current.value = ""
+            }}
+            className="rounded-base border-2 border-danger bg-paper px-3 py-2 text-sm font-medium text-danger"
+          >
+            Hapus
+          </button>
+        )}
       </div>
       <div className="flex gap-2">
         <select

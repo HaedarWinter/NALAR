@@ -1,6 +1,6 @@
 import { db } from "../db"
 import { meal, mealItem } from "../db/schema"
-import { eq, and, sql } from "drizzle-orm"
+import { eq, and } from "drizzle-orm"
 
 function localDate(date: Date, timezone: string): string {
   const formatter = new Intl.DateTimeFormat("en-CA", {

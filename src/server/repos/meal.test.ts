@@ -1,7 +1,7 @@
 import { describe, expect, it, beforeAll, afterAll } from "vitest"
 import { createMeal, getMealByDate } from "./meal"
 import { db } from "../db"
-import { user, meal as mealTable, mealItem } from "../db/schema"
+import { user, meal as mealTable } from "../db/schema"
 import { eq } from "drizzle-orm"
 
 let testUserId: string

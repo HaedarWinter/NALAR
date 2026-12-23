@@ -50,6 +50,13 @@
       "when": 1798044652895,
       "tag": "0006_unusual_banshee",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1798046817684,
+      "tag": "0007_worthless_giant_girl",
+      "breakpoints": true
     }
   ]
 }

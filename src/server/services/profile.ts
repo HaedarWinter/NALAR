@@ -21,6 +21,7 @@ export const profileSchema = z.object({
   activity,
   surplusKcal,
   timezone: z.string().refine(tz => ianaTimezones.includes(tz), { message: "Zona waktu tidak valid" }),
+  geminiApiKey: z.string().optional(),
 })
 
 export async function saveProfile(userId: string, input: unknown, today: string) {
@@ -38,6 +39,7 @@ export async function saveProfile(userId: string, input: unknown, today: string)
       activity: String(data.activity),
       surplusKcal: data.surplusKcal,
       timezone: data.timezone,
+      geminiApiKey: data.geminiApiKey || null,
     }).onConflictDoUpdate({ target: profileTable.userId, set: {
       heightCm: data.heightCm,
       startWeightKg: String(data.weightKg),
@@ -46,9 +48,15 @@ export async function saveProfile(userId: string, input: unknown, today: string)
       activity: String(data.activity),
       surplusKcal: data.surplusKcal,
       timezone: data.timezone,
+      geminiApiKey: data.geminiApiKey || null,
     } }),
     db.insert(targetTable).values({ id: randomUUID(), userId, effectiveDate: today, ...target, source: "profile" }),
   ])
 
   return target
+}
+
+export async function getGeminiKey(userId: string): Promise<string | null> {
+  const row = await db.query.profile.findFirst({ where: (p, { eq }) => eq(p.userId, userId) })
+  return row?.geminiApiKey || null
 }

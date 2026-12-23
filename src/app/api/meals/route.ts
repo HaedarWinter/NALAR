@@ -3,6 +3,8 @@ import { NextRequest, NextResponse } from "next/server"
 import { z } from "zod"
 import { auth } from "@/server/auth"
 import { createMeal, getMealByDate } from "@/server/repos/meal"
+import { base64ToUint8Array, callGeminiVision, extractNutritionFromGemini, validatePhoto } from "@/server/services/ai"
+import { getGeminiKey } from "@/server/services/profile"
 
 const createMealSchema = z.object({
   clientId: z.string().min(1),
@@ -20,6 +22,7 @@ const createMealSchema = z.object({
       quantity: z.string().optional(),
     })
   ),
+  photo: z.string().optional(),
 })
 
 export async function POST(req: NextRequest) {
@@ -34,7 +37,26 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: "Invalid input", issues: parsed.error.issues }, { status: 422 })
   }
 
-  const { clientId, eatenAt, timezone, slot, source, items } = parsed.data
+  let { clientId, eatenAt, timezone, slot, source, items, photo } = parsed.data
+
+  if (photo) {
+    try {
+      const buffer = base64ToUint8Array(photo)
+      validatePhoto(buffer, buffer.length)
+      const apiKey = await getGeminiKey(session.user.id)
+      if (!apiKey) {
+        return NextResponse.json({ error: "API key Gemini belum diatur" }, { status: 400 })
+      }
+      const prompt = "Extract semua makanan dan nutrisi per item (kcal, proteinG, carbsG, fatG) dari foto. Return JSON: { items: [{ food: string, kcal: number, proteinG: number, carbsG: number, fatG: number }] }"
+      const rawText = await callGeminiVision(apiKey, photo, prompt)
+      const extractedItems = extractNutritionFromGemini(rawText)
+      items = [...items, ...extractedItems]
+    } catch (err) {
+      const message = err instanceof Error ? err.message : "Gagal memproses foto"
+      return NextResponse.json({ error: message }, { status: 400 })
+    }
+  }
+
   const result = await createMeal(session.user.id, {
     clientId,
     eatenAt: new Date(eatenAt),
