@@ -24,3 +24,10 @@ export async function requireUserId(session: Session | null): Promise<string> {
   if (!session?.user?.id) throw new Error("Unauthorized")
   return session.user.id
 }
+
+export function checkLoginThrottle(lastLoginAt: Date | null): boolean {
+  if (!lastLoginAt) return true
+  const now = new Date()
+  const diff = now.getTime() - lastLoginAt.getTime()
+  return diff >= 60000 // ponytail: 1min throttle, upgrade to 5 attempts per 15min when abuse observed
+}

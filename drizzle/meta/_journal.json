@@ -15,6 +15,13 @@
       "when": 1798042144779,
       "tag": "0001_plain_chronomancer",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1798043121045,
+      "tag": "0002_lumpy_jane_foster",
+      "breakpoints": true
     }
   ]
 }
