@@ -1,4 +1,4 @@
-import { boolean, pgTable, text, timestamp } from "drizzle-orm/pg-core"
+import { boolean, integer, numeric, pgTable, text, timestamp } from "drizzle-orm/pg-core"
 
 export const user = pgTable("user", {
   id: text("id").primaryKey(),
@@ -36,6 +36,29 @@ export const account = pgTable("account", {
   password: text("password"),
   createdAt: timestamp("created_at").notNull(),
   updatedAt: timestamp("updated_at").notNull(),
+})
+
+export const profile = pgTable("profile", {
+  userId: text("user_id").primaryKey().references(() => user.id, { onDelete: "cascade" }),
+  heightCm: integer("height_cm").notNull(),
+  startWeightKg: numeric("start_weight_kg", { precision: 5, scale: 1 }).notNull(),
+  birthDate: text("birth_date").notNull(),
+  sex: text("sex").notNull(),
+  activity: numeric("activity", { precision: 4, scale: 3 }).notNull(),
+  surplusKcal: integer("surplus_kcal").notNull(),
+  timezone: text("timezone").notNull(),
+  updatedAt: timestamp("updated_at").notNull().defaultNow(),
+})
+
+export const target = pgTable("target", {
+  id: text("id").primaryKey(),
+  userId: text("user_id").notNull().references(() => user.id, { onDelete: "cascade" }),
+  effectiveDate: text("effective_date").notNull(),
+  kcal: integer("kcal").notNull(),
+  proteinG: integer("protein_g").notNull(),
+  carbsG: integer("carbs_g").notNull(),
+  fatG: integer("fat_g").notNull(),
+  source: text("source").notNull(),
 })
 
 export const verification = pgTable("verification", {

@@ -8,6 +8,13 @@
       "when": 1798041348204,
       "tag": "0000_tiny_monster_badoon",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1798042144779,
+      "tag": "0001_plain_chronomancer",
+      "breakpoints": true
     }
   ]
 }
