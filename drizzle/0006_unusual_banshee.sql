@@ -1,0 +1,1 @@
+ALTER TABLE "meal" ADD COLUMN "timezone" text NOT NULL;

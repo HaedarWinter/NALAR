@@ -22,6 +22,34 @@
       "when": 1798043121045,
       "tag": "0002_lumpy_jane_foster",
       "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1798043763042,
+      "tag": "0003_ambiguous_leech",
+      "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1798044348565,
+      "tag": "0004_harsh_iron_patriot",
+      "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1798044453147,
+      "tag": "0005_bumpy_sir_ram",
+      "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1798044652895,
+      "tag": "0006_unusual_banshee",
+      "breakpoints": true
     }
   ]
 }

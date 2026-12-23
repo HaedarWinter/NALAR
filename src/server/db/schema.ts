@@ -1,4 +1,5 @@
-import { boolean, integer, numeric, pgTable, text, timestamp } from "drizzle-orm/pg-core"
+import { boolean, integer, numeric, pgTable, text, timestamp, uniqueIndex } from "drizzle-orm/pg-core"
+import { sql } from "drizzle-orm"
 
 export const user = pgTable("user", {
   id: text("id").primaryKey(),
@@ -6,10 +7,10 @@ export const user = pgTable("user", {
   email: text("email").notNull().unique(),
   emailVerified: boolean("email_verified").notNull().default(false),
   image: text("image"),
-  inviteCode: text("invite_code").notNull(),
+  inviteCode: text("invite_code").notNull().default(""),
   lastLoginAt: timestamp("last_login_at"),
-  createdAt: timestamp("created_at").notNull(),
-  updatedAt: timestamp("updated_at").notNull(),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+  updatedAt: timestamp("updated_at").notNull().defaultNow(),
 })
 
 export const session = pgTable("session", {
@@ -69,4 +70,27 @@ export const verification = pgTable("verification", {
   expiresAt: timestamp("expires_at").notNull(),
   createdAt: timestamp("created_at").notNull(),
   updatedAt: timestamp("updated_at").notNull(),
+})
+
+export const meal = pgTable("meal", {
+  id: text("id").primaryKey().$defaultFn(() => crypto.randomUUID()),
+  userId: text("user_id").notNull().references(() => user.id, { onDelete: "cascade" }),
+  clientId: text("client_id"),
+  eatenAt: timestamp("eaten_at").notNull(),
+  timezone: text("timezone").notNull(), // store user timezone for date grouping
+  slot: text("slot").notNull(), // "breakfast", "lunch", "dinner", "snack"
+  source: text("source").notNull(), // "manual", "scan", "favorite"
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+  updatedAt: timestamp("updated_at").notNull().defaultNow(),
+})
+
+export const mealItem = pgTable("meal_item", {
+  id: text("id").primaryKey().$defaultFn(() => crypto.randomUUID()),
+  mealId: text("meal_id").notNull().references(() => meal.id, { onDelete: "cascade" }),
+  food: text("food").notNull(),
+  kcal: integer("kcal").notNull(),
+  proteinG: integer("protein_g").notNull(),
+  carbsG: integer("carbs_g").notNull(),
+  fatG: integer("fat_g").notNull(),
+  quantity: integer("quantity").notNull().default(1),
 })
