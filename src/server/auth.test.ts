@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { requireInviteCode, requireUserId, validateRegistration } from "./auth"
+import { requireInviteCode, requireUserId, validateRegistration } from "./auth-validation"
 
 describe("auth", () => {
   it("rejects registration without the configured invite code", () => {
