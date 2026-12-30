@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256" role="img" aria-labelledby="nalar-brand-title">
+  <title id="nalar-brand-title">NALAR</title>
+  <!-- Measured left pillar & 60-degree descending bridge stopping in a clean rounded cup -->
+  <path
+    fill="#6351E2"
+    d="M 38 201 V 56 C 38 42 48 34 62 34 C 72 34 80 40 86 50 L 143 149 C 148 158 145 168 137 174 C 129 180 119 178 114 169 L 80 110 V 201 C 80 213 71 222 59 222 C 47 222 38 213 38 201 Z"
+  />
+  <!-- Ascending leaf right pillar with crisp central midrib cut -->
+  <path
+    fill="#3F831B"
+    fill-rule="evenodd"
+    d="M 152 214 C 144 140 164 66 218 34 C 228 110 212 186 170 219 C 162 224 153 222 152 214 Z M 173 180 C 187 144 196 108 202 74 C 187 108 176 144 166 178 C 164 183 171 185 173 180 Z"
+  />
+</svg>

@@ -1,7 +1,36 @@
+# Dependencies & Package Managers
 node_modules/
+.pnp
+.pnp.js
+
+# Next.js & Vercel Build Outputs
 .next/
 out/
-coverage/
+build/
+.turbo/
+.vercel/
 *.tsbuildinfo
+next-env.d.ts
+
+# Environment & Secrets (NEVER commit)
+.env
 .env.local
 .env*.local
+
+# Testing, Coverage & Playwright Artifacts
+coverage/
+playwright-report/
+test-results/
+blob-report/
+
+# Agent Scratch & Local Reference Media
+.scratch/
+refferencee.mp4
+
+# OS & Editor Junk
+.DS_Store
+**/.DS_Store
+Thumbs.db
+*.log
+npm-debug.log*
+pnpm-debug.log*

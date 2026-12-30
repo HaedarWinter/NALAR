@@ -26,7 +26,7 @@ afterAll(async () => {
   await db.delete(user).where(eq(user.id, testUserId))
 })
 
-describe("meal repo", () => {
+describe("meal repo", { timeout: 20000 }, () => {
   it("createMeal inserts meal with items", async () => {
     const result = await createMeal(testUserId, {
       clientId: `client-${Date.now()}`,
@@ -73,5 +73,54 @@ describe("meal repo", () => {
     const result = await getMealByDate(testUserId, date)
     expect(result.totalKcal).toBeGreaterThanOrEqual(250)
     expect(result.totalProteinG).toBeGreaterThanOrEqual(15)
+  })
+
+  it("deleteMeal removes entry by either server id or offline clientId", async () => {
+    const { deleteMeal } = await import("./meal")
+    const clientId = `client-del-${Date.now()}`
+    const created = await createMeal(testUserId, {
+      clientId,
+      eatenAt: new Date("2026-12-23T12:00:00Z"),
+      timezone: "Asia/Jakarta",
+      slot: "makan_siang",
+      source: "manual",
+      items: [{ food: "Tempe", kcal: 180, proteinG: 13, carbsG: 10, fatG: 11 }],
+    })
+    expect(created.mealId).toBeTruthy()
+    expect(await deleteMeal("other-user", clientId)).toBe(false)
+    expect(await deleteMeal(testUserId, clientId)).toBe(true)
+  })
+
+  it("updateMeal edits slot and items scoped strictly to owning userId", async () => {
+    const { updateMeal } = await import("./meal")
+    const clientId = `client-upd-${Date.now()}`
+    const created = await createMeal(testUserId, {
+      clientId,
+      eatenAt: new Date("2026-12-23T07:00:00Z"),
+      timezone: "Asia/Jakarta",
+      slot: "sarapan",
+      source: "manual",
+      items: [{ food: "Nasi Putih", portionText: "1 porsi", grams: 150, kcal: 195, proteinG: 4, carbsG: 43, fatG: 0 }],
+    })
+
+    expect(
+      await updateMeal("other-user", created.mealId, {
+        slot: "makan_siang",
+        items: [{ food: "Diubah", kcal: 100, proteinG: 5, carbsG: 10, fatG: 1 }],
+      })
+    ).toBe(false)
+
+    expect(
+      await updateMeal(testUserId, created.mealId, {
+        slot: "makan_siang",
+        items: [{ food: "Nasi Goreng", portionText: "1 porsi", grams: 250, kcal: 420, proteinG: 15, carbsG: 52, fatG: 15 }],
+      })
+    ).toBe(true)
+
+    const loaded = await getMealByDate(testUserId, "2026-12-23")
+    const updated = loaded.meals.find((m) => m.id === created.mealId)
+    expect(updated?.slot).toBe("makan_siang")
+    expect(updated?.items[0]?.food).toBe("Nasi Goreng")
+    expect(updated?.items[0]?.kcal).toBe(420)
   })
 })

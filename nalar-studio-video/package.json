@@ -1,0 +1,50 @@
+{
+  "name": "nalar-studio-video",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Standalone Remotion 4.0.552 SaaS promo & 3D landing scroll video project for NALAR (@Haedar.)",
+  "scripts": {
+    "dev": "remotion studio",
+    "studio": "remotion studio",
+    "build": "remotion bundle",
+    "render": "remotion render NalarLaunch3D out/nalar-launch-3d.mp4",
+    "render:vertical": "remotion render NalarLaunchVertical out/nalar-launch-vertical.mp4",
+    "render:logo": "remotion render NalarLogoSting out/nalar-logo-sting.mp4",
+    "render:gif": "remotion render NalarLaunch3D out/nalar-launch-preview.gif --codec=gif --every-nth-frame=2",
+    "upgrade": "remotion upgrade --skip-skills",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@react-three/fiber": "^9.1.2",
+    "@remotion/bundler": "4.0.552",
+    "@remotion/captions": "4.0.552",
+    "@remotion/cli": "4.0.552",
+    "@remotion/effects": "4.0.552",
+    "@remotion/google-fonts": "4.0.552",
+    "@remotion/media": "4.0.552",
+    "@remotion/media-utils": "4.0.552",
+    "@remotion/motion-blur": "4.0.552",
+    "@remotion/paths": "4.0.552",
+    "@remotion/player": "4.0.552",
+    "@remotion/renderer": "4.0.552",
+    "@remotion/shapes": "4.0.552",
+    "@remotion/tailwind-v4": "4.0.552",
+    "@remotion/three": "4.0.552",
+    "@remotion/transitions": "4.0.552",
+    "@remotion/zod-types": "4.0.552",
+    "lucide-react": "^0.511.0",
+    "react": "19.1.0",
+    "react-dom": "19.1.0",
+    "remotion": "4.0.552",
+    "three": "0.171.0",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@types/node": "^22.0.0",
+    "@types/react": "^19.1.0",
+    "@types/react-dom": "^19.1.0",
+    "@types/three": "0.171.0",
+    "tailwindcss": "^4.2.0",
+    "typescript": "^5.8.3"
+  }
+}

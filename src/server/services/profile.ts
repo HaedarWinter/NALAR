@@ -1,28 +1,18 @@
 import { randomUUID } from "node:crypto"
-import { z } from "zod"
+import { desc, eq } from "drizzle-orm"
+import { DEFAULT_SLOT_SPLIT, SLOT_KEYS, type SlotSplit } from "../../domain/slots"
+import { splitSlots } from "../../domain/summary"
 import { calcTarget } from "../../domain/target"
 import { db } from "../db"
 import { profile as profileTable, target as targetTable } from "../db/schema"
+import { saveAiKey } from "./ai-key"
+import {
+  applyCarbSafetyFloor,
+  profileSchema,
+  slotSplitSchema,
+} from "./profile-rules"
 
-const activity = z.union([z.literal(1.2), z.literal(1.375), z.literal(1.55), z.literal(1.725), z.literal(1.9)])
-const surplusKcal = z.union([z.literal(250), z.literal(300), z.literal(500)])
-
-const ianaTimezones = Intl.supportedValuesOf("timeZone")
-
-export const profileSchema = z.object({
-  birthDate: z.string().date(),
-  heightCm: z.coerce.number(),
-  weightKg: z.string().transform(v => {
-    const num = Number(v.replace(",", "."))
-    if (isNaN(num) || num < 30 || num > 250) throw new Error("Berat harus 30–250 kg")
-    return num
-  }),
-  sex: z.enum(["male", "female"]),
-  activity,
-  surplusKcal,
-  timezone: z.string().refine(tz => ianaTimezones.includes(tz), { message: "Zona waktu tidak valid" }),
-  geminiApiKey: z.string().optional(),
-})
+export { profileSchema, slotSplitSchema, applyCarbSafetyFloor }
 
 export async function saveProfile(userId: string, input: unknown, today: string) {
   if (!userId) throw new Error("Unauthorized")
@@ -30,33 +20,149 @@ export async function saveProfile(userId: string, input: unknown, today: string)
   const target = calcTarget(data, today)
 
   await db.batch([
-    db.insert(profileTable).values({
+    db
+      .insert(profileTable)
+      .values({
+        userId,
+        heightCm: data.heightCm,
+        startWeightKg: String(data.weightKg),
+        birthDate: data.birthDate,
+        sex: data.sex,
+        activity: String(data.activity),
+        surplusKcal: data.surplusKcal,
+        timezone: data.timezone,
+        slotSplit: DEFAULT_SLOT_SPLIT,
+        geminiApiKey: null,
+        updatedAt: new Date(),
+      })
+      .onConflictDoUpdate({
+        target: profileTable.userId,
+        set: {
+          heightCm: data.heightCm,
+          startWeightKg: String(data.weightKg),
+          birthDate: data.birthDate,
+          sex: data.sex,
+          activity: String(data.activity),
+          surplusKcal: data.surplusKcal,
+          timezone: data.timezone,
+          geminiApiKey: null,
+          updatedAt: new Date(),
+        },
+      }),
+    db.insert(targetTable).values({
+      id: randomUUID(),
       userId,
-      heightCm: data.heightCm,
-      startWeightKg: String(data.weightKg),
-      birthDate: data.birthDate,
-      sex: data.sex,
-      activity: String(data.activity),
-      surplusKcal: data.surplusKcal,
-      timezone: data.timezone,
-      geminiApiKey: data.geminiApiKey || null,
-    }).onConflictDoUpdate({ target: profileTable.userId, set: {
-      heightCm: data.heightCm,
-      startWeightKg: String(data.weightKg),
-      birthDate: data.birthDate,
-      sex: data.sex,
-      activity: String(data.activity),
-      surplusKcal: data.surplusKcal,
-      timezone: data.timezone,
-      geminiApiKey: data.geminiApiKey || null,
-    } }),
-    db.insert(targetTable).values({ id: randomUUID(), userId, effectiveDate: today, ...target, source: "profile" }),
+      effectiveDate: today,
+      ...target,
+      source: "profile",
+      reason: "Kalkulasi ulang profil",
+    }),
   ])
+
+  if (data.geminiApiKey && data.geminiApiKey.trim().length >= 10) {
+    await saveAiKey(userId, data.geminiApiKey)
+  }
 
   return target
 }
 
-export async function getGeminiKey(userId: string): Promise<string | null> {
-  const row = await db.query.profile.findFirst({ where: (p, { eq }) => eq(p.userId, userId) })
-  return row?.geminiApiKey || null
+export async function updateSlotSplit(userId: string, input: unknown): Promise<SlotSplit> {
+  if (!userId) throw new Error("Unauthorized")
+  const parsed = slotSplitSchema.parse(input)
+  const split: SlotSplit = {
+    sarapan: parsed.sarapan,
+    camilan_pagi: parsed.camilan_pagi,
+    makan_siang: parsed.makan_siang,
+    camilan_sore: parsed.camilan_sore,
+    makan_malam: parsed.makan_malam,
+  }
+  // Validates total = 100%
+  splitSlots(2000, split)
+
+  await db
+    .update(profileTable)
+    .set({ slotSplit: split, updatedAt: new Date() })
+    .where(eq(profileTable.userId, userId))
+
+  return split
+}
+
+export async function getProfileAndTarget(userId: string) {
+  const [prof, latestTarget] = await Promise.all([
+    db.query.profile.findFirst({
+      where: eq(profileTable.userId, userId),
+    }),
+    db.query.target.findFirst({
+      where: eq(targetTable.userId, userId),
+      orderBy: [desc(targetTable.createdAt), desc(targetTable.effectiveDate)],
+    }),
+  ])
+
+  const normalizedSplit: SlotSplit = { ...DEFAULT_SLOT_SPLIT }
+  if (prof?.slotSplit) {
+    for (const key of SLOT_KEYS) {
+      if (typeof prof.slotSplit[key] === "number") {
+        normalizedSplit[key] = prof.slotSplit[key]
+      }
+    }
+  }
+
+  return {
+    profile: prof
+      ? {
+          heightCm: prof.heightCm,
+          startWeightKg: Number(prof.startWeightKg),
+          birthDate: prof.birthDate,
+          sex: prof.sex as "male" | "female",
+          activity: Number(prof.activity),
+          surplusKcal: prof.surplusKcal,
+          timezone: prof.timezone,
+          slotSplit: normalizedSplit,
+        }
+      : null,
+    target: latestTarget
+      ? {
+          id: latestTarget.id,
+          effectiveDate: latestTarget.effectiveDate,
+          kcal: latestTarget.kcal,
+          proteinG: latestTarget.proteinG,
+          carbsG: latestTarget.carbsG,
+          fatG: latestTarget.fatG,
+          source: latestTarget.source,
+          reason: latestTarget.reason ?? null,
+        }
+      : null,
+  }
+}
+
+export async function applyCalorieAdjustment(
+  userId: string,
+  deltaKcal: number,
+  today: string,
+  reason: string
+) {
+  const { profile: prof, target: latest } = await getProfileAndTarget(userId)
+  if (!prof || !latest) {
+    throw new Error("Lengkapi profil terlebih dahulu")
+  }
+
+  const nextKcal = Math.max(1200, latest.kcal + deltaKcal)
+  const proteinG = latest.proteinG
+  const fatG = Math.round((nextKcal * 0.25) / 9)
+  const carbsG = applyCarbSafetyFloor(nextKcal, proteinG, fatG)
+
+  const nextTarget = {
+    id: randomUUID(),
+    userId,
+    effectiveDate: today,
+    kcal: nextKcal,
+    proteinG,
+    carbsG,
+    fatG,
+    source: "suggestion",
+    reason,
+  }
+
+  await db.insert(targetTable).values(nextTarget)
+  return nextTarget
 }

@@ -1,205 +1,283 @@
-# PRD — NALAR (Nutrisi dan Nalar)
-Versi 2.0 · 22 Desember 2026 · Status: draf menunggu persetujuan
+# Product Requirements Document (PRD): NALAR (Nutrisi dan Nalar)
 
-> Know what you consume. Understand your nutrition. Build better habits.
+**Versi:** 3.0 (Offline-First PWA & Free-Tier Production Spec)  
+**Status:** Disetujui untuk Implementasi  
+**Bahasa UI:** Bahasa Indonesia (`"kamu"`)
 
-## 1. Latar belakang
-Orang yang susah naik berat badan sering merasa sudah makan banyak padahal belum surplus. Mencatat manual terasa berat, jadi berhenti di tengah jalan. NALAR membuat pencatatan cepat dan selalu menjawab: **hari ini kurang berapa, dan apakah berat saya bergerak?**
+---
 
-## 2. Tujuan dan ukuran berhasil
-| Tujuan | Ukuran | Cara mengukur |
+## 1. Latar Belakang Masalah & Tujuan Aplikasi
+
+### 1.1 Latar Belakang Masalah
+Banyak individu yang sedang menjalani fase *bulking* (surplus kalori terukur) maupun pengelolaan komposisi tubuh di Indonesia menghadapi tiga hambatan utama:
+1. **Friksi Pencatatan Makanan Lokal:** Aplikasi pelacak kalori generik dipenuhi database makanan Barat, mewajibkan penimbangan tiap bahan secara manual, dan gagal mengenali porsi warung atau masakan rumahan Indonesia (*nasi padang*, *tempe orek*, *ayam bakar*, *warteg*).
+2. **Kebergantungan Jaringan & Biaya Langganan:** Mayoritas aplikasi nutrisi bergantung penuh pada koneksi internet dan membatasi fitur inti di balik langganan bulanan berbayar, sehingga tidak bisa dipakai cepat di gym atau lokasi sinyal lemah.
+3. **Target Statis Tanpa Nalar Progres:** Banyak aplikasi hanya menghitung kalori harian tanpa menautkan konsistensi asupan dengan tren berat badan mingguan untuk memberi saran penyesuaian surplus yang masuk akal.
+
+### 1.2 Tujuan Aplikasi
+NALAR adalah Progressive Web App (PWA) pelacak nutrisi dan progres berat badan yang dirancang untuk penggunaan pribadi dan komunitas kecil (*invite-only*):
+1. Menurunkan waktu catat makan menjadi di bawah 15 detik melalui **pencarian lokal instan (`<100ms`)**, **Favorit 1-ketuk**, dan **estimasi foto makanan via Gemini BYOK** (*Bring Your Own Key*) dengan wajib konfirmasi pengguna.
+2. Menghitung **Target** kalori dan makronutrien yang transparan dari **Profile** (`BMR` Mifflin-St Jeor + faktor aktivitas `TDEE` + `surplusKcal`), dibagi ke **5 Slot Makan** harian.
+3. Tetap dapat dipakai saat koneksi terputus (**offline-first** berbasis Service Worker + IndexedDB) dan tetap **$0 biaya operasional wajib** untuk developer maupun pengguna.
+
+---
+
+## 2. Daftar Fitur Inti & Prioritas
+
+| Kode | Fitur | Prioritas | Status Target | Keterangan |
+|---|---|---|---|---|
+| **F1** | **Autentikasi & Gerbang Undangan (`INVITE_CODE`)** | **P0 (Wajib)** | Rilis MVP | Daftar email+sandi dan OAuth Google, wajib verifikasi `INVITE_CODE` sebelum akses profil/target |
+| **F2** | **Kalkulator Target Ilmiah & Pembagian 5 Slot Makan** | **P0 (Wajib)** | Rilis MVP | `BMR` Mifflin-St Jeor, `TDEE`, `surplusKcal`, pembagian makro (Protein 1,8 g/kg BB, Lemak 25% kkal, Karbohidrat sisa), dan edit persentase 5 slot (total 100%) |
+| **F3** | **Catat Makan Luring & Daring (Manual + Pencarian `<100ms`)** | **P0 (Wajib)** | Rilis MVP | Pencarian kamus pangan lokal + riwayat + **Favorite** via IndexedDB (`<100ms`), entri multi-item **MealItem**, antrean **OutboxMutation** saat luring |
+| **F4** | **Estimasi Foto Makanan AI (BYOK Gemini)** | **P0 (Wajib)** | Rilis MVP | Unggah foto (dikompresi klien menjadi thumbnail `<=30 KB`, tidak menyimpan foto asli), draf wajib ditinjau/diedit pengguna sebelum simpan, enkripsi key AES-256-GCM, batas 30 scan/hari, cache SHA-256 |
+| **F5** | **Ringkasan Hari Ini ("Label Gizi")** | **P0 (Wajib)** | Rilis MVP | Sisa / lebih kalori (tidak pernah negatif; tampil `"lebih X kkal"`), bar makronutrien P/K/L, progres 5 **Slot Makan** real-time |
+| **F6** | **Favorit 1-Ketuk & Riwayat 7/30 Hari** | **P1 (Tinggi)** | Rilis MVP | Simpan menu favorit, grafik tren kalori 7/30 hari, hari tanpa catatan ditandai `"tidak dicatat"` (tidak dihitung 0 dalam rata-rata) |
+| **F7** | **Timbang Berat & Saran Penyesuaian Mingguan** | **P1 (Tinggi)** | Rilis MVP | Input berat pagi desimal koma (`55,4 kg`), grafik tren 7 hari, mesin **Suggestion** (`+150` / `-150 kkal` jika syarat >=3 timbang per periode 7 hari & cooldown 14 hari terpenuhi) |
+| **F8** | **Pengaturan Profil, BYOK Key, Ekspor CSV & Hapus Akun** | **P1 (Tinggi)** | Rilis MVP | Ganti model Gemini, uji/simpan/hapus API key terenkripsi, notifikasi privasi Gemini free tier, ekspor CSV lengkap, hapus permanen akun |
+| **F9** | **Halaman Publik SEO & AI-SEO (`/`, `/tentang`, `llms.txt`)** | **P2 (Sedang)** | Rilis MVP | Landing page responsif publik saat belum masuk, JSON-LD, sitemap, robots, `llms.txt`; halaman `/` otomatis menampilkan dasbor **Hari Ini** setelah autentikasi |
+
+---
+
+## 3. Target Performa
+
+| Metrik | Target Teknis | Cara Pengukuran |
 |---|---|---|
-| Catat cepat | Foto → tersimpan median ≤30 detik; favorit ≤2 ketukan | Uji manual di iPhone |
-| Konsisten | Pemilik mencatat ≥5 dari 7 hari selama 4 minggu | Jumlah hari ber-catatan |
-| Berat naik terkendali | Rata-rata 0,25–0,5% berat badan per minggu | Grafik Berat |
-| Bisa dipercaya | Semua angka AI bisa dikoreksi sebelum disimpan | Acceptance F3 |
+| **Pencarian Makanan Lokal (`FoodReference` + `Favorite` + riwayat)** | **`< 100 ms`** (p95 di klien) | IndexedDB + in-memory prefix/token index di benchmark Vitest & DevTools Performance |
+| **First Contentful Paint (FCP) / LCP di 4G** | **`<= 2,5 detik`** | Lighthouse & Playwright timing pada halaman publik `/` dan dasbor terautentikasi |
+| **Cumulative Layout Shift (CLS)** | **`< 0,05` (mendekati `0`)** | Dimensi tetap eksplisit, `tabular-nums`, font fallback terukur, cek via Playwright |
+| **Responsivitas Tulis Catat Makan (Optimistic / Offline)** | **`< 50 ms`** terasa instan | Mutasi lokal IndexedDB segera memutakhirkan UI sebelum sinkronisasi latar belakang |
+| **Timeout Estimasi AI Gemini** | **`<= 30 detik`** (+ maks 1x retry) | `AbortSignal.timeout(30_000)` + cache hash gambar SHA-256 di server |
+| **Ukuran Thumbnail Disimpan** | **`<= 30 KB`** (WebP 480px) | Validasi ukuran payload server (`<= 40 KB` terenkode base64/data URL) & kompresi Canvas di klien |
 
-## 3. Pengguna
-| Persona | Kebutuhan | Hambatan (asumsi, belum dikonfirmasi) |
-|---|---|---|
-| Pemilik (susah naik berat) | Tahu sisa kalori, diingatkan lewat tampilan jadwal | Lupa atau cepat kenyang |
-| Teman gym | Akun sendiri, data privat | Malas input manual |
+---
 
-Usia minimal 18 tahun. Tidak ada peran admin di dalam app.
+## 4. Batasan Sistem
 
-## 4. Cerita pengguna
-1. Sebagai pengguna baru, saya isi data tubuh dan langsung melihat target harian.
-2. Sebelum makan, saya foto piring, koreksi porsinya, lalu simpan.
-3. Untuk menu yang sama tiap hari, saya catat ulang tanpa memakai AI.
-4. Sore hari, saya lihat kurang berapa dan slot mana yang belum terisi.
-5. Tiap minggu, saya timbang dan memutuskan menerima atau menolak saran target.
-6. Saat AI gagal atau kuota habis, saya tetap bisa mencatat.
+1. **Offline-First PWA:**
+   - Aplikasi harus dapat dipasang (*installable PWA* dengan manifest + ikon lengkap + Service Worker).
+   - App shell, kamus makanan lokal, **Profile**, **Target**, **Favorite**, dan catatan **Meal** 30 hari terakhir di-cache di IndexedDB.
+   - Pencatatan makanan, hapus makanan, dan pencatatan **WeighIn** tetap berfungsi saat luring lewat **OutboxMutation** berbekal `clientId` UUID yang idempoten.
+   - Fitur **Foto AI (Gemini)** mensyaratkan koneksi internet dan API key Gemini aktif milik pengguna; saat luring tombol Scan AI dinonaktifkan dengan pesan status yang jelas.
+2. **$0 Biaya Tetap Developer (100% Free Tier):**
+   - **Hosting & Build:** Vercel Hobby Tier (`$0/bulan`), Server Actions / Route Handlers Serverless Node.js (`maxDuration <= 60s`).
+   - **Basis Data:** Neon PostgreSQL Free Tier (`$0/bulan`, serverless HTTP driver `@neondatabase/serverless`, tanpa pool persisten mahal).
+   - **Kecerdasan Buatan (AI):** Pola BYOK menggunakan Google Gemini API Free Tier milik masing-masing pengguna (`gemini-3.8-flash` / `gemini-3.5-flash-lite` atau model aktif setara).
+3. **Privasi & Keamanan Ketat:**
+   - **Foto asli dilarang keras disimpan** di server maupun database; hanya thumbnail WebP kecil (`<=30 KB`) untuk memori visual pengguna.
+   - **Draft AI dilarang disimpan otomatis** sebelum pengguna menekan konfirmasi simpan.
+   - API key Gemini pengguna dienkripsi di server menggunakan **AES-256-GCM** dan tidak pernah dikirim kembali dalam bentuk mentah ke browser.
+   - Seluruh query data milik user wajib memakai `userId` dari sesi server Better Auth terverifikasi.
+4. **Non-Goals (Tetap Dilarang):**
+   - Tidak ada pelacak air minum, detak jantung (BPM), jadwal workout/latihan beban, forum sosial, daftar belanja, atau *barcode scanner* kemasan pabrikan.
 
-## 5. Prioritas
-| Prioritas | Fitur |
-|---|---|
-| Wajib (bisa dipakai) | F1 Akun, F2 Target, F3 Scanner, F4 Catatan, F5 Hari Ini |
-| Wajib (rilis) | F6 Jadwal, F7 Berat, F8 Data dan pengaturan |
-| Nanti | Lihat bagian 13 |
+---
 
-## 6. Spesifikasi fitur
+## 5. Feature Utama & Spesifikasi Rumus
 
-### F1. Akun
-- Daftar: nama, email, password (≥10 karakter), kode undangan. Masuk, keluar.
-- Sesi bertahan 30 hari.
-- Tanpa verifikasi email dan reset password otomatis di MVP. Reset dilakukan pemilik lewat script server.
+### 5.1 Rumus Target Harian (`src/domain/target.ts`)
+- **Umur (`age`)**: dihitung presisi dari `birthDate` terhadap `today` (`YYYY-MM-DD`) dengan memperhitungkan bulan dan tanggal lahir.
+- **BMR (Mifflin-St Jeor):**
+  - Laki-laki (`male`): `(10 * weightKg) + (6.25 * heightCm) - (5 * age) + 5`
+  - Perempuan (`female`): `(10 * weightKg) + (6.25 * heightCm) - (5 * age) - 161`
+- **TDEE**: `BMR * activity` (faktor aktivitas: `1.2`, `1.375`, `1.55`, `1.725`).
+- **Target Kalori**: `Math.round(TDEE + surplusKcal)` (dibulatkan per gram/kkal menjadi bilangan bulat).
+- **Pembagian Makronutrien:**
+  - `proteinG = Math.round(1.8 * weightKg)` (1 g protein = 4 kkal)
+  - `fatG = Math.round((kcal * 0.25) / 9)` (1 g lemak = 9 kkal)
+  - `carbsG = Math.round((kcal - proteinG * 4 - fatG * 9) / 4)` (1 g karbohidrat = 4 kkal)
+- **Uji Kebenaran Wajib (Fixture PRD):** `male, usia 22 tahun, tinggi 175 cm, berat 55 kg, aktivitas 1.55, surplus +300` -> `2.690 kkal`, `Protein 99 g`, `Lemak 75 g`, `Karbohidrat 405 g`.
 
-Selesai jika:
-- [ ] Tanpa kode yang benar, akun tidak dibuat
-- [ ] Email ganda ditolak dengan pesan jelas
-- [ ] Percobaan masuk dibatasi
-- [ ] User A tidak bisa membaca atau mengubah data user B
+### 5.2 Pembagian 5 Slot Makan (`src/domain/summary.ts`)
+Default proporsi resmi (dapat diatur ulang oleh pengguna asalkan total = 100%):
+1. `sarapan`: **25%**
+2. `camilan_pagi`: **10%**
+3. `makan_siang`: **30%**
+4. `camilan_sore`: **10%**
+5. `makan_malam`: **25%**
 
-### F2. Profil dan target
-| Input | Batas |
-|---|---|
-| Tinggi | 120–230 cm |
-| Berat | 30–250 kg, 1 desimal, koma diterima |
-| Tanggal lahir | usia 18–80 |
-| Jenis kelamin | pria / wanita (dipakai rumus) |
-| Aktivitas | 1,2 · 1,375 · 1,55 · 1,725 · 1,9, masing-masing dengan contoh |
-| Surplus | 250 · **300** · 500 kkal |
+Aturan penjumlahan pembulatan: sisa pembulatan ditambahkan ke slot terbesar (`makan_siang`) agar total target 5 slot selalu sama persis dengan target `kcal` harian.
 
-Rumus:
-- BMR pria = 10·kg + 6,25·cm − 5·usia + 5; wanita = … − 161
-- TDEE = BMR × faktor
-- Kalori = TDEE + surplus, dibulatkan ke 10
-- Protein = 1,8 g × kg
-- Lemak = terbesar dari (25% kalori ÷ 9) dan (0,8 g × kg)
-- Karbo = sisa kalori ÷ 4
-- Gram dibulatkan ke bilangan bulat
+### 5.3 Mesin Saran Berat Mingguan (`src/domain/trend.ts`)
+- Mengelompokkan **WeighIn** berdasarkan tanggal lokal IANA ke jendela 7 hari terbaru vs 7 hari sebelumnya.
+- Syarat minimum evaluasi: minimal **3 catatan WeighIn** di masing-masing periode 7 hari (sekarang & sebelumnya), serta **minimal 14 hari** sejak pembaruan **Target** terakhir (*cooldown*).
+- **Kondisi Kalori Kurang Konsisten:** Jika rata-rata asupan 7 hari terakhir `< 90%` dari **Target**, sistem **tidak menyarankan kenaikan kalori**, melainkan menyarankan *"Fokus penuhi target makan dulu (rata-rata asupan masih di bawah 90% target)."*
+- Jika asupan >= 90% target dan selisih rata-rata berat mingguan:
+  - Naik `< 0,1 kg/minggu` (stagnan pada surplus): sarankan **`+150 kkal`**.
+  - Naik `> 0,6 kg/minggu` (surplus berlebih): sarankan **`-150 kkal`**.
+  - Di rentang `0,1 - 0,6 kg/minggu`: status **`on_track`** (tetap pertahankan target).
 
-Contoh uji: pria, 22 th, 175 cm, 55 kg, sedang, +300 → BMR 1538,75 · TDEE 2385 · **2690 kkal, P 99 g, L 75 g, K 405 g**.
+---
 
-- "Berat" untuk rumus = rata-rata timbangan 7 hari terakhir, atau berat awal.
-- Target baru berlaku mulai hari diubah; hari lama tidak berubah.
+## 6. Activity Diagram
 
-Selesai jika:
-- [ ] Hasil sama dengan contoh uji
-- [ ] Input di luar batas ditolak di server
-- [ ] Layar menyebut angka ini estimasi
+```mermaid
+flowchart TD
+    Start([Pengguna Buka NALAR]) --> CheckSession{Sesi & Invite Terverifikasi?}
+    CheckSession -- Belum --> Landing[Tampil Landing Page / Masuk / Daftar]
+    Landing --> AuthSubmit[Daftar Email + INVITE_CODE atau OAuth Google]
+    AuthSubmit --> CheckInvite{Invite Valid?}
+    CheckInvite -- Tidak --> RejectInvite[Tolak & Tampil Pesan Error Jelas]
+    CheckInvite -- Ya --> CheckProfile{Profile Sudah Ada?}
+    CheckProfile -- Belum --> Mulai["/mulai: Isi Biometrik -> Hitung Target"]
+    Mulai --> SaveProfile[(Simpan Profile & Target Awal)]
+    CheckProfile -- Sudah --> Dashboard
+    CheckSession -- Sudah --> Dashboard["/ : Dasbor Hari Ini (Label Gizi + 5 Slot)"]
 
-### F3. AI scanner (BYOK Gemini)
-**Pasang key:** tempel → tes → simpan terenkripsi. Tampil 4 karakter terakhir. Bisa diganti atau dihapus. Tampilkan peringatan: pada paket gratis, data dapat dipakai Google untuk meningkatkan produknya.
+    Dashboard --> ChooseAction{Pilih Aksi}
 
-**Alur:** kamera/galeri → diperkecil di HP (sisi terpanjang 1280px, JPEG) → keterangan opsional (≤200 karakter) → analisis → draf → koreksi → simpan.
+    ChooseAction -- "Catat Manual / Cari Lokal (<100ms)" --> LocalSearch[Ketik Query di IndexedDB Catalog + Favorit]
+    LocalSearch --> EditItems[Pilih & Sesuaikan Porsi MealItem]
+    EditItems --> CheckOnline1{Perangkat Online?}
+    CheckOnline1 -- Ya --> SyncDirect[POST /api/meals via clientId]
+    CheckOnline1 -- Offline --> QueueOutbox[Simpan ke IndexedDB + OutboxMutation]
+    QueueOutbox --> WaitOnline[Tunggu Event Online / SW Sync -> Replay Idempoten]
+    SyncDirect --> UpdateUI[Mutakhirkan Label Gizi & 5 Slot]
+    WaitOnline --> UpdateUI
 
-**Hasil per item:** nama, porsi rumah tangga, gram, kalori, protein, karbo, lemak, keyakinan (tinggi/sedang/rendah). Ditambah catatan asumsi (minyak, saus, santan).
+    ChooseAction -- "Scan Foto AI" --> CheckOnline2{Online & Ada API Key BYOK?}
+    CheckOnline2 -- Tidak --> BlockAI[Nonaktifkan Scan AI + Arahkan ke Pencarian Lokal / Pengaturan]
+    CheckOnline2 -- Ya --> Compress[Kompres Foto di Browser -> Upload <=4MB & Thumbnail <=30KB WebP]
+    Compress --> ServerAI[Server: Cek Limit 30/hari + SHA-256 ScanCache + Dekripsi AES-256-GCM + Panggil Gemini]
+    ServerAI --> DraftScreen["/catat/draf: Tampil Draft & Tag 'Cek porsinya'"]
+    DraftScreen --> UserReview{User Konfirmasi Simpan?}
+    UserReview -- Batal --> DiscardDraft[Buang Draft Tanpa Menyimpan ke DB]
+    UserReview -- Konfirmasi --> SyncDirect
 
-**Di layar draf:** ubah gram (nutrisi ikut terskala), ubah angka, hapus dan tambah item, pilih slot dan waktu. Keyakinan rendah ditandai "Cek porsinya".
+    ChooseAction -- "Timbang Pagi (/berat)" --> LogWeight[Input Berat Koma -> POST /api/weigh-ins / Outbox]
+    LogWeight --> CalcTrend[Evaluasi Tren 7 Hari vs Target & Asupan]
+    CalcTrend --> ShowSuggestion{Ada Saran +150 / -150 kkal?}
+    ShowSuggestion -- Ya --> ApplyTarget[Pengguna Klik Terapkan Target Baru]
+    ShowSuggestion -- Tidak --> DoneWeight[Tampil Status Tren]
+```
 
-| Kondisi | Pesan dan jalan keluar |
-|---|---|
-| Belum ada key | Pasang key, atau isi manual |
-| Key ditolak | Cek key di Saya |
-| Kuota Google habis | Coba nanti, atau isi manual |
-| Lewat 30 detik | Coba lagi (foto tidak hilang) |
-| Bukan makanan | Foto ulang |
-| Jawaban AI rusak | Dicoba ulang sekali, lalu isi manual |
-| Tidak ada internet | Tahan draf di layar, coba lagi |
+---
 
-- Maksimal 30 scan per user per hari.
-- Foto dan keterangan yang sama memakai hasil tersimpan.
+## 7. Entity Relationship Diagram (ERD)
 
-Selesai jika:
-- [ ] Draf tidak pernah tersimpan tanpa konfirmasi
-- [ ] Setiap kondisi di tabel punya tes
-- [ ] Key tidak pernah muncul di respons atau log
+```mermaid
+erDiagram
+    user {
+        text id PK
+        text name
+        text email UK
+        boolean email_verified
+        text image
+        boolean invite_verified
+        timestamp created_at
+        timestamp updated_at
+    }
 
-### F4. Catatan makan
-- Sumber: foto, manual, favorit.
-- Manual: nama, gram opsional, kalori wajib (0–5000 per item), makro opsional (0–500 g). Makro kosong dianggap 0 dan total ditandai "belum lengkap".
-- 1–20 item per makan.
-- Favorit: simpan dari makan mana pun, ganti nama, hapus. "Makan lagi" menyalin, jadi mengubah favorit tidak mengubah riwayat.
-- Edit dan hapus kapan saja; hapus minta konfirmasi.
-- Waktu boleh di masa lalu, tidak boleh di masa depan.
+    session {
+        text id PK
+        timestamp expires_at
+        text token UK
+        text user_id FK
+    }
 
-Selesai jika:
-- [ ] Ketuk simpan dua kali menghasilkan satu catatan
-- [ ] Makan lewat tengah malam masuk tanggal lokal yang benar
+    account {
+        text id PK
+        text account_id
+        text provider_id
+        text user_id FK
+    }
 
-### F5. Hari Ini
-- Sisa kalori sebagai angka terbesar, lalu protein, karbo, lemak.
-- Melewati target: "lebih X kkal", bukan angka minus.
-- Daftar makan per slot dengan thumbnail, ketuk untuk edit.
-- Pindah tanggal; tombol Catat makan selalu terjangkau.
-- Riwayat: 7 dan 30 hari, kalori dan protein terhadap target. Hari tanpa catatan tampil "tidak dicatat", bukan 0, dan tidak ikut rata-rata.
+    profile {
+        text user_id PK, FK
+        integer height_cm
+        numeric start_weight_kg
+        text birth_date
+        text sex
+        numeric activity
+        integer surplus_kcal
+        text timezone
+        jsonb slot_split
+        timestamp updated_at
+    }
 
-### F6. Jadwal makan
-| Slot | Default | Jam default |
-|---|---|---|
-| Sarapan | 25% | 07.00 |
-| Camilan pagi | 10% | 10.00 |
-| Makan siang | 30% | 12.30 |
-| Camilan sore | 10% | 16.00 |
-| Makan malam | 25% | 19.00 |
+    ai_credential {
+        text user_id PK, FK
+        text ciphertext
+        text iv
+        text tag
+        text key_last4
+        text preferred_model
+        timestamp updated_at
+    }
 
-- Persentase dan jam bisa diubah; total harus 100%.
-- Sisa pembulatan masuk ke makan malam.
-- Slot kosong menampilkan porsinya. Slot yang lewat jam ditandai "belum diisi".
-- Jam dipakai untuk memilih slot otomatis. Belum ada notifikasi.
+    target {
+        text id PK
+        text user_id FK
+        text effective_date
+        integer kcal
+        integer protein_g
+        integer carbs_g
+        integer fat_g
+        text reason
+        timestamp created_at
+    }
 
-### F7. Berat dan penyesuaian
-- Satu timbangan per tanggal (yang baru menimpa). Saran: pagi, setelah dari toilet, sebelum makan.
-- Grafik dengan garis rata-rata 7 hari.
-- Syarat saran: ≥3 timbangan di masing-masing dua periode 7 hari terakhir.
-- Perubahan < 0,25%/minggu → +150 kkal; > 0,5% → −100 kkal; selain itu tetap.
-- Sebelum menyarankan tambah kalori: jika asupan tercatat rata-rata di bawah 90% target, sarankan **penuhi target dulu**, bukan menaikkannya.
-- Maksimal satu saran per 14 hari. Berlaku hanya jika disetujui.
+    meal {
+        text id PK
+        text user_id FK
+        text client_id UK
+        timestamp eaten_at
+        text local_date
+        text timezone
+        text slot
+        text source
+        text thumbnail
+        jsonb ai_raw
+        timestamp created_at
+        timestamp updated_at
+    }
 
-### F8. Data dan pengaturan
-- Ubah profil, jadwal, key, model AI, zona waktu.
-- Ekspor CSV (catatan makan dan berat).
-- Hapus akun: konfirmasi password, semua data terhapus.
+    meal_item {
+        text id PK
+        text meal_id FK
+        text name
+        text portion_text
+        numeric grams
+        integer kcal
+        integer protein_g
+        integer carbs_g
+        integer fat_g
+        text confidence
+    }
 
-## 7. Layar
-Lihat `docs/feature-map.md`. Setiap layar punya state memuat, kosong, dan gagal.
+    favorite {
+        text id PK
+        text user_id FK
+        text name
+        text default_slot
+        integer total_kcal
+        jsonb items
+        timestamp created_at
+    }
 
-## 8. Kebutuhan non-fungsional
-| Area | Syarat |
-|---|---|
-| Perangkat | Safari iOS terbaru dan satu versi sebelumnya; Chrome, Edge desktop |
-| PWA | Bisa dipasang ke Home Screen, safe area dihormati |
-| Kecepatan | Hari Ini tampil ≤2,5 detik di 4G |
-| Aksesibilitas | Kontras WCAG AA, target sentuh ≥44px, bisa dipakai keyboard |
-| Bahasa | Indonesia; tagline Inggris |
-| Privasi | Foto asli tidak disimpan; thumbnail ≤30 KB |
-| Keamanan | Lihat `docs/architecture.md` |
-| Cadangan | Pemulihan database lewat fitur Neon; cek retensi paketnya sebelum rilis |
+    weigh_in {
+        text id PK
+        text user_id FK
+        text client_id UK
+        text local_date
+        numeric weight_kg
+        timestamp recorded_at
+    }
 
-## 9. Model data
-Lihat `docs/architecture.md` bagian Data.
+    scan_cache {
+        text image_hash PK
+        text model
+        jsonb result
+        timestamp expires_at
+        timestamp created_at
+    }
 
-## 10. Stack (diputuskan)
-Lihat `docs/architecture.md`: Next.js 16, TypeScript, Tailwind v4, Neon PostgreSQL, Drizzle, Better Auth, Gemini, Vercel.
-
-## 11. Tahapan rilis
-| Tahap | Isi | Task di rencana | Lolos jika |
-|---|---|---|---|
-| M1 | Fondasi, akun, target | 1–3 | Bisa daftar dan melihat target |
-| M2 | Catat manual, Hari Ini | 4–5 | Dipakai sehari penuh tanpa AI |
-| M3 | Scanner | 6 | 10 foto makanan asli diuji di iPhone, hasilnya dicatat |
-| M4 | Favorit, berat, rilis | 7–9 | Teman gym bisa daftar dan memakai |
-
-## 12. Risiko
-| Risiko | Penanganan |
-|---|---|
-| Estimasi foto meleset (porsi, minyak, santan) | Koreksi wajib tersedia, keterangan user, tren berat jadi penentu |
-| Model Gemini diganti Google | Daftar model di satu file |
-| Kuota paket gratis terbatas | Favorit, cache, isi manual |
-| Berhenti mencatat | Favorit 2 ketukan, jadwal slot |
-| API key bocor | Enkripsi, tidak pernah dikirim ke browser |
-
-## 13. Di luar MVP
-**Kandidat berikutnya:** pengingat, saran menu padat kalori, ringkasan mingguan, mode gelap.
-**Tidak dibuat:** native app, fitur sosial, barcode, wearable, program latihan, cutting, offline penuh, provider AI kedua.
-
-## 14. Catatan kesehatan
-NALAR bukan nasihat medis. Jika berat tidak naik walau surplus konsisten beberapa minggu, atau turun tanpa sebab, periksa ke dokter.
-
-## 15. Pertanyaan terbuka
-1. Hambatan utama surplus: lupa, cepat kenyang, waktu, atau biaya?
-2. Makanan sehari-hari: rumahan, warteg, atau masak sendiri?
-3. Berapa teman gym yang ikut?
-
-Belum dijawab tidak menghalangi M1–M4.
+    user ||--o{ session : "memiliki"
+    user ||--o{ account : "tertaut"
+    user ||--o| profile : "mempunyai"
+    user ||--o| ai_credential : "menyimpan kunci BYOK"
+    user ||--o{ target : "menetapkan riwayat"
+    user ||--o{ meal : "mencatat"
+    meal ||--|{ meal_item : "tersusun atas"
+    user ||--o{ favorite : "menyimpan template"
+    user ||--o{ weigh_in : "mencatat timbang"
+```

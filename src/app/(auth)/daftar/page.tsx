@@ -1,11 +1,33 @@
+import type { Metadata } from "next"
+import { Suspense } from "react"
+import { redirect } from "next/navigation"
+import { connection } from "next/server"
 import { AuthForm } from "@/components/auth-form"
+import { AuthCardSkeleton } from "@/components/Skeletons"
+import { isGoogleAuthConfigured } from "@/server/auth-validation"
+import { getSessionUser } from "@/server/session"
+
+export const prefetch = "force-disabled"
+
+export const metadata: Metadata = {
+  title: "Daftar",
+  description: "Daftar akun NALAR menggunakan kode undangan privat.",
+  alternates: { canonical: "/daftar" },
+}
+
+async function DaftarGuard() {
+  await connection()
+  const user = await getSessionUser()
+  if (user) {
+    redirect(user.inviteVerified ? "/" : "/mulai")
+  }
+  return <AuthForm mode="daftar" googleAuthEnabled={isGoogleAuthConfigured()} />
+}
 
 export default function DaftarPage() {
   return (
-    <main className="mx-auto flex min-h-screen w-full max-w-[480px] flex-col gap-8 bg-paper px-4 py-8">
-      <p className="text-xl font-extrabold">NALAR</p>
-      <div><h1 className="text-[28px] font-extrabold leading-8">Buat akun</h1><p className="mt-3 text-muted">Isi data untuk mulai menghitung target harian.</p></div>
-      <AuthForm mode="sign-up" />
-    </main>
+    <Suspense fallback={<AuthCardSkeleton />}>
+      <DaftarGuard />
+    </Suspense>
   )
 }

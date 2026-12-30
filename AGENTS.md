@@ -48,12 +48,13 @@ Stack: Next.js 16 (App Router), TypeScript strict, Tailwind v4, PostgreSQL (Neon
 ## Dokumen (baca hanya saat dibutuhkan)
 | Kebutuhan | File |
 |---|---|
-| Fitur, scope, rumus | `docs/PRD.md` |
-| Layar dan alur | `docs/feature-map.md` |
-| Stack, data, API, keamanan | `docs/architecture.md` |
-| Sebelum menyentuh UI | `docs/design.md` |
+| Fitur, scope, rumus, ERD, activity diagram | `docs/PRD.md` |
+| Layar, navigasi, SEO & AI-SEO | `docs/feature-map.md` |
+| Stack gratis `$0`, keamanan, offline-first | `docs/architecture.md` |
+| Sebelum menyentuh UI | `docs/design.md` dan `DESIGN.md` |
+| Arsitektur & batas modul (Agent Skill) | `.agents/skills/nalar-architecture/SKILL.md` |
 | Istilah | `GLOSSARY.md` |
-| Urutan pengerjaan | `docs/superpowers/plans/2026-12-22-nalar-mvp.md` |
+| Urutan pengerjaan | `docs/superpowers/plans/2026-12-30-nalar-pwa-polish.md` |
 
 ## Agent skills
 - Alur: `grill-with-docs` → `to-tickets` → `implement` (dengan `tdd`) → `code-review`

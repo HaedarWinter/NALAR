@@ -57,6 +57,13 @@
       "when": 1798046817684,
       "tag": "0007_worthless_giant_girl",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1798575736429,
+      "tag": "0008_wide_newton_destine",
+      "breakpoints": true
     }
   ]
 }

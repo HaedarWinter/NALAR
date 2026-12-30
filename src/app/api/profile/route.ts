@@ -1,19 +1,31 @@
 import { NextResponse } from "next/server"
-import { headers } from "next/headers"
-import { auth } from "@/server/auth"
-import { saveProfile } from "@/server/services/profile"
+import { localDate } from "@/domain/time"
+import { invalidateUserProfile } from "@/server/cache"
+import { handleApiError } from "@/server/api-error"
+import { getProfileAndTarget, saveProfile } from "@/server/services/profile"
+import { requireVerifiedSession } from "@/server/session"
+
+export async function GET() {
+  try {
+    const { userId } = await requireVerifiedSession()
+    const data = await getProfileAndTarget(userId)
+    return NextResponse.json(data)
+  } catch (error) {
+    return handleApiError(error)
+  }
+}
 
 export async function POST(request: Request) {
-  const session = await auth.api.getSession({ headers: await headers() })
-  if (!session) return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
-
   try {
+    const { userId } = await requireVerifiedSession()
     const body = await request.json()
-    const today = new Intl.DateTimeFormat("en-CA", { timeZone: body.timezone || "Asia/Jakarta" }).format(new Date())
-    const target = await saveProfile(session.user.id, body, today)
-    return NextResponse.json({ target })
+    const tz = typeof body?.timezone === "string" ? body.timezone : "Asia/Jakarta"
+    const today = localDate(new Date(), tz)
+    const target = await saveProfile(userId, body, today)
+    invalidateUserProfile(userId)
+    const refreshed = await getProfileAndTarget(userId)
+    return NextResponse.json({ target, profile: refreshed.profile })
   } catch (error) {
-    const message = error instanceof Error ? error.message : "Data profil tidak valid"
-    return NextResponse.json({ error: message }, { status: 400 })
+    return handleApiError(error)
   }
 }

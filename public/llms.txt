@@ -1,0 +1,17 @@
+# NALAR (Nutrisi dan Nalar)
+
+> Aplikasi web pencatat makanan dan pemantau target kalori serta berat badan berbahasa Indonesia yang mudah digunakan pemula, tetap dapat dipakai tanpa sinyal internet, dan dilengkapi fitur Foto Makanan Pintar menggunakan kunci Google Gemini milik pengguna sendiri.
+
+## Fakta Utama Produk
+- **Nama:** NALAR (Nutrisi dan Nalar)
+- **Biaya:** Gratis untuk memulai (`Rp0`), tanpa biaya langganan, dan data pengguna dapat diunduh sebagai file CSV kapan saja.
+- **Pencatatan Cepat & Luring:** Pencarian menu masakan Indonesia (65+ menu lokal), riwayat pribadi, dan Menu Favorit berjalan langsung di perangkat meski tanpa koneksi internet. Catatan yang dibuat saat offline disinkronkan otomatis saat perangkat kembali terhubung.
+- **Target Kalori & 5 Waktu Makan:** Target kalori, protein, karbohidrat, dan lemak dihitung dari data tinggi badan, berat badan, usia, tingkat aktivitas, dan target mingguan pengguna (menggunakan rumus Mifflin-St Jeor), lalu dibagi ke 5 waktu makan (`Sarapan` 25%, `Camilan pagi` 10%, `Makan siang` 30%, `Camilan sore` 10%, `Makan malam` 25%).
+- **Privasi & Keamanan Foto:** Kunci Google Gemini milik pengguna dienkripsi di server. Foto asli tidak disimpan oleh server (hanya gambar ringkas <= 30 KB bila dibutuhkan), dan perkiraan hasil AI wajib ditinjau pengguna sebelum disimpan.
+
+## Halaman Publik
+- `/`: Halaman utama NALAR untuk pengunjung baru, atau langsung menampilkan dasbor harian bagi pengguna yang sudah masuk
+- `/panduan`: Panduan ramah pemula tentang arti kalori dan gizi, takaran porsi rumahan Indonesia, cara pasang aplikasi di HP, dan langkah mengambil kunci Google Gemini gratis
+- `/tentang`: Penjelasan sederhana tentang perhitungan target kalori, privasi foto, keamanan kunci Google Gemini, dan dukungan offline
+- `/masuk`: Masuk akun dengan Google atau email
+- `/daftar`: Pendaftaran akun baru khusus lingkaran undangan

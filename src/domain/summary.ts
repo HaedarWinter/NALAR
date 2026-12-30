@@ -1,70 +1,94 @@
-interface MealItem {
-  food: string
+import { DEFAULT_SLOT_SPLIT, SLOT_KEYS, type SlotKey, type SlotSplit } from "./slots"
+
+export { DEFAULT_SLOT_SPLIT }
+export type { SlotKey, SlotSplit }
+
+export interface SummaryItem {
+  food?: string
   kcal: number
-  quantity: number
+  proteinG?: number
+  carbsG?: number
+  fatG?: number
+  quantity?: number
 }
 
-interface Target {
+export interface MacroTarget {
   kcal: number
   proteinG: number
   carbsG: number
   fatG: number
 }
 
-interface NutritionSummary {
-  eaten: Target
-  remaining: Target
+export interface NutritionSummary {
+  eaten: MacroTarget
+  remaining: MacroTarget
+  overKcal: number
 }
 
-export function summarize(items: MealItem[], target: Target): NutritionSummary {
-  const eaten = items.reduce(
-    (sum, item) => ({
-      kcal: sum.kcal + item.kcal * item.quantity,
-      proteinG: sum.proteinG,
-      carbsG: sum.carbsG,
-      fatG: sum.fatG,
-    }),
+export function sumMacroTotals(items: ReadonlyArray<SummaryItem>): MacroTarget {
+  return items.reduce<MacroTarget>(
+    (sum, item) => {
+      const qty = Math.max(0, item.quantity ?? 1)
+      return {
+        kcal: sum.kcal + Math.round(item.kcal * qty),
+        proteinG: sum.proteinG + Math.round((item.proteinG ?? 0) * qty),
+        carbsG: sum.carbsG + Math.round((item.carbsG ?? 0) * qty),
+        fatG: sum.fatG + Math.round((item.fatG ?? 0) * qty),
+      }
+    },
     { kcal: 0, proteinG: 0, carbsG: 0, fatG: 0 }
   )
+}
+
+export function summarize(items: ReadonlyArray<SummaryItem>, target: MacroTarget): NutritionSummary {
+  const eaten = sumMacroTotals(items)
 
   return {
     eaten,
     remaining: {
-      kcal: target.kcal - eaten.kcal,
-      proteinG: target.proteinG - eaten.proteinG,
-      carbsG: target.carbsG - eaten.carbsG,
-      fatG: target.fatG - eaten.fatG,
+      kcal: Math.max(0, target.kcal - eaten.kcal),
+      proteinG: Math.max(0, target.proteinG - eaten.proteinG),
+      carbsG: Math.max(0, target.carbsG - eaten.carbsG),
+      fatG: Math.max(0, target.fatG - eaten.fatG),
     },
+    overKcal: Math.max(0, eaten.kcal - target.kcal),
   }
 }
 
-type SlotProportions = Record<"breakfast" | "lunch" | "dinner" | "snack", number>
-type SlotAllocation = Record<"breakfast" | "lunch" | "dinner" | "snack", number>
+export function splitSlots(
+  kcalTotal: number,
+  split: SlotSplit = DEFAULT_SLOT_SPLIT
+): Record<SlotKey, number> {
+  const invalid = SLOT_KEYS.some((key) => {
+    const pct = split[key]
+    return typeof pct !== "number" || Number.isNaN(pct) || pct < 0 || pct > 100
+  })
+  if (invalid) {
+    throw new Error("Persentase slot tidak valid")
+  }
 
-export function splitSlots(kcalTotal: number, proportions: SlotProportions): SlotAllocation {
-  const slots = Object.keys(proportions) as (keyof SlotProportions)[]
-  const totalProp = slots.reduce((sum, slot) => sum + proportions[slot], 0)
+  const totalPct = SLOT_KEYS.reduce((sum, key) => sum + split[key], 0)
+  if (Math.abs(totalPct - 100) > 0.01) {
+    throw new Error("Total pembagian slot harus 100%")
+  }
 
-  if (Math.abs(totalProp - 1) > 0.0001) throw new Error("Proporsi tidak sama dengan 1")
-  if (slots.some((slot) => proportions[slot] < 0 || proportions[slot] > 1))
-    throw new Error("Proporsi tidak valid")
-
-  const result: SlotAllocation = {
-    breakfast: 0,
-    lunch: 0,
-    dinner: 0,
-    snack: 0,
+  const result: Record<SlotKey, number> = {
+    sarapan: 0,
+    camilan_pagi: 0,
+    makan_siang: 0,
+    camilan_sore: 0,
+    makan_malam: 0,
   }
 
   let allocated = 0
-  slots.forEach((slot) => {
-    const val = Math.floor(kcalTotal * proportions[slot])
-    result[slot] = val
+  for (const key of SLOT_KEYS) {
+    const val = Math.floor((kcalTotal * split[key]) / 100)
+    result[key] = val
     allocated += val
-  })
+  }
 
-  const remainder = kcalTotal - allocated
-  result.dinner += remainder
+  const remainder = Math.round(kcalTotal) - allocated
+  result.makan_siang += remainder
 
   return result
 }
